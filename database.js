@@ -97,6 +97,7 @@ async function loadPreviousScore() {
     // If we have a previous score, use it
     if (climbers.length > 0) {
       const previousScore = Math.max(...climbers.map(c => c.steps || 0));
+      console.log(`Found previous score for ${username}: ${previousScore} steps`);
       
       // Update presence with the previous score
       room.updatePresence({
@@ -109,6 +110,7 @@ async function loadPreviousScore() {
       setTimeout(() => animateCharacterUp(room.clientId), 500);
     } else {
       // No previous score, start fresh
+      console.log(`No previous score found for ${username}, starting fresh`);
       room.updatePresence({
         username,
         steps: 0,

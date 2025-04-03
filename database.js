@@ -23,35 +23,7 @@ export async function initializeRealtime(updateCallback) {
   // Subscribe to presence updates
   room.subscribePresence((presence) => {
     console.log("Presence update:", presence);
-    
-    // Create a merged state that includes both online and offline users
-    const mergedPresence = {...presence};
-    
-    // Add offline users from our loaded database records
-    const offlineUsersPromise = async () => {
-      const allClimbers = await room.collection('stair_climber').getList();
-      for (const climber of allClimbers) {
-        // Skip if user is already online (their data is already in presence)
-        if (Object.values(presence).some(p => p.username === climber.username)) {
-          continue;
-        }
-        
-        // Create a virtual presence entry for this offline user
-        const virtualClientId = 'offline-' + climber.id;
-        mergedPresence[virtualClientId] = {
-          username: climber.username,
-          steps: climber.steps,
-          stairColor: getUnlockedColorForSteps(climber.steps),
-          isOffline: true
-        };
-      }
-      
-      // Update UI with combined online and offline users
-      updateCallback(mergedPresence);
-    };
-    
-    // Execute the async function
-    offlineUsersPromise().catch(err => console.error("Error loading offline users:", err));
+    updateCallback(presence);
   });
 
   // Save scores when disconnecting
@@ -59,6 +31,46 @@ export async function initializeRealtime(updateCallback) {
 
   // Initialize player's presence if it doesn't exist
   setTimeout(initializePlayer, 500);
+  
+  // Load all saved staircases from database for offline users
+  setTimeout(() => loadAllSavedStaircases(updateCallback), 1000);
+}
+
+// Load all saved staircases from database
+async function loadAllSavedStaircases(updateCallback) {
+  try {
+    // Get all stair climber records from database
+    const allClimbers = await room.collection('stair_climber').getList();
+    console.log("Fetched database records:", allClimbers);
+    
+    // Create a merged state that includes both online and offline users
+    const mergedState = {...room.presence};
+    
+    // Add offline users from database
+    for (const climber of allClimbers) {
+      // Skip if user is already online (their data is in presence)
+      if (Object.values(room.presence).some(p => p.username === climber.username)) {
+        console.log(`User ${climber.username} is online, skipping offline record`);
+        continue;
+      }
+      
+      console.log(`Adding offline user ${climber.username} with ${climber.steps} steps`);
+      
+      // Create a virtual presence entry for this offline user
+      const virtualClientId = 'offline-' + climber.id;
+      mergedState[virtualClientId] = {
+        username: climber.username,
+        steps: climber.steps,
+        stairColor: getUnlockedColorForSteps(climber.steps),
+        isOffline: true
+      };
+    }
+    
+    // Update UI with combined online and saved offline users
+    updateCallback(mergedState);
+  } catch (error) {
+    console.error("Error loading saved staircases:", error);
+  }
 }
 
 // Initialize player presence
@@ -85,10 +97,12 @@ async function loadPreviousScore() {
     }
     
     const climbers = await room.collection('stair_climber').filter({ username }).getList();
+    console.log(`Checking for previous scores for ${username}:`, climbers);
     
     // If we have a previous score, use it
     if (climbers.length > 0) {
       const previousScore = Math.max(...climbers.map(c => c.steps || 0));
+      console.log(`Found previous score for ${username}: ${previousScore} steps`);
       
       // Update presence with the previous score
       room.updatePresence({
@@ -100,6 +114,7 @@ async function loadPreviousScore() {
       // Animated character up to show continuity
       setTimeout(() => animateCharacterUp(room.clientId), 500);
     } else {
+      console.log(`No previous score found for ${username}, starting fresh`);
       // No previous score, start fresh
       room.updatePresence({
         username,

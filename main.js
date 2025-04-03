@@ -36,12 +36,16 @@ initializeRealtime(updateUI);
 
 // Update UI function for handling realtime updates
 function updateUI(presence) {
-  const room = new WebsimSocket();
+  console.log("Updating UI with presence data:", presence);
+  
   // Create/update staircases and characters for all users
   Object.entries(presence).forEach(([userId, userData]) => {
+    const username = userData.username || (new WebsimSocket()).peers[userId]?.username;
+    console.log(`Creating/updating for user ${username} (${userId}) with ${userData.steps} steps`);
+    
     if (!staircases.has(userId)) {
-      createStaircase(scene, userId, userData.username || room.peers[userId]?.username, userData.steps || 0, userData.stairColor);
-      createCharacter(scene, userId, userData.username || room.peers[userId]?.username, userData.steps || 0);
+      createStaircase(scene, userId, username, userData.steps || 0, userData.stairColor);
+      createCharacter(scene, userId, username, userData.steps || 0);
     } else {
       updateStaircase(userId, userData.steps || 0);
     }
@@ -57,7 +61,8 @@ function updateUI(presence) {
 // Update camera to follow current user's character
 function updateCameraTarget() {
   const room = new WebsimSocket();
-  if (characters.has(room.clientId)) {
+  if (room.clientId && characters.has(room.clientId)) {
+    console.log("Updating camera to follow current user");
     const character = characters.get(room.clientId);
     controls.target.set(
       character.group.position.x,

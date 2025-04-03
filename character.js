@@ -4,6 +4,7 @@ import { staircases, characters } from './main.js';
 // Create a character for a user
 export function createCharacter(scene, userId, username, steps = 0) {
   if (characters.has(userId)) {
+    console.log(`Character for ${username} already exists, skipping creation`);
     return; // Already exists
   }
   
@@ -12,6 +13,8 @@ export function createCharacter(scene, userId, username, steps = 0) {
     return; // Skip if username is missing
   }
 
+  console.log(`Creating character for ${username} at step ${steps}`);
+  
   // Create character
   const characterGroup = new THREE.Group();
 

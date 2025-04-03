@@ -26,6 +26,42 @@ export async function initializeRealtime(updateCallback) {
 
   // Initialize player's presence if it doesn't exist
   initializePlayer();
+  
+  // Load all saved staircases from database for offline users
+  loadAllSavedStaircases(updateCallback);
+}
+
+// Load all saved staircases from database
+async function loadAllSavedStaircases(updateCallback) {
+  try {
+    // Get all stair climber records from database
+    const allClimbers = room.collection('stair_climber').getList();
+    
+    // Create a merged state that includes both online and offline users
+    const mergedState = {...room.presence};
+    
+    // Add offline users from database
+    for (const climber of allClimbers) {
+      // Skip if user is already online (their data is in presence)
+      if (Object.values(room.presence).some(p => p.username === climber.username)) {
+        continue;
+      }
+      
+      // Create a virtual presence entry for this offline user
+      const virtualClientId = 'offline-' + climber.id;
+      mergedState[virtualClientId] = {
+        username: climber.username,
+        steps: climber.steps,
+        stairColor: getUnlockedColorForSteps(climber.steps),
+        isOffline: true
+      };
+    }
+    
+    // Update UI with combined online and saved offline users
+    updateCallback(mergedState);
+  } catch (error) {
+    console.error("Error loading saved staircases:", error);
+  }
 }
 
 // Initialize player presence
@@ -37,25 +73,26 @@ async function initializePlayer() {
 // Load previous score from database
 async function loadPreviousScore() {
   try {
-    const climbers = room.collection('stair_climber').filter({ username: room.peers[room.clientId]?.username }).getList();
+    const username = room.peers[room.clientId]?.username;
+    const climbers = room.collection('stair_climber').filter({ username }).getList();
     
     // If we have a previous score, use it
     if (climbers.length > 0) {
       const previousScore = Math.max(...climbers.map(c => c.steps || 0));
-      const stairColor = getUnlockedColorForSteps(previousScore);
       
-      // Update presence with the previous score and color
+      // Update presence with the previous score
       room.updatePresence({
-        username: room.peers[room.clientId]?.username,
+        username,
         steps: previousScore,
-        stairColor: stairColor
+        stairColor: getUnlockedColorForSteps(previousScore)
       });
       
-      console.log(`Loaded previous score: ${previousScore} steps with color: ${stairColor}`);
+      // Animated character up to show continuity
+      setTimeout(() => animateCharacterUp(room.clientId), 500);
     } else {
       // No previous score, start fresh
       room.updatePresence({
-        username: room.peers[room.clientId]?.username,
+        username,
         steps: 0,
         stairColor: getUnlockedColorForSteps(0)
       });
@@ -234,7 +271,7 @@ function updateColorUnlocks() {
     
     if (currentSteps >= tier.steps) {
       item.classList.add('unlocked');
-      text.textContent += ' ✓';
+      text.textContent += ' ';
     } else {
       item.classList.add('locked');
     }

@@ -37,6 +37,14 @@ export function createCharacter(scene, userId, username, steps = 0) {
   ctx.font = '36px Arial';
   ctx.textAlign = 'center';
   ctx.fillText(username, 128, 40);
+  
+  // Add "offline" indicator if user is not present
+  if (userId.startsWith('offline-')) {
+    ctx.fillStyle = '#aaaaaa';
+    ctx.font = '24px Arial';
+    ctx.fillText('(offline)', 128, 60);
+  }
+  
   const texture = new THREE.CanvasTexture(canvas);
   const labelMaterial = new THREE.SpriteMaterial({ map: texture });
   const label = new THREE.Sprite(labelMaterial);
@@ -63,7 +71,8 @@ export function createCharacter(scene, userId, username, steps = 0) {
     targetY: characterGroup.position.y,
     targetZ: characterGroup.position.z,
     bounceHeight: 0,
-    bouncing: false
+    bouncing: false,
+    isOffline: userId.startsWith('offline-')
   });
 }
 

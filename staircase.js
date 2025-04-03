@@ -14,13 +14,26 @@ export function createStaircase(scene, userId, username, steps = 0, stairColor) 
   const userIndex = staircases.size;
   const xPos = (userIndex - Math.floor(staircases.size / 2)) * 10;
   stairsGroup.position.set(xPos, 0, 0);
+  
+  // If this is an offline user, make the staircase slightly transparent
+  const isOfflineUser = userId.startsWith('offline-');
+  if (isOfflineUser) {
+    stairsGroup.traverse(function(child) {
+      if (child.isMesh) {
+        child.material.transparent = true;
+        child.material.opacity = 0.7;
+      }
+    });
+  }
+  
   scene.add(stairsGroup);
 
   staircases.set(userId, {
     group: stairsGroup,
     steps: steps,
     username: username,
-    color: stairColor || getUnlockedColorForSteps(steps)
+    color: stairColor || getUnlockedColorForSteps(steps),
+    isOffline: isOfflineUser
   });
 
   updateStaircase(userId, steps);

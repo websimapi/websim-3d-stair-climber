@@ -62,6 +62,14 @@ function updateCameraTarget(presence, controls) {
       character.group.position.y,
       character.group.position.z
     );
+    
+    // Also position the camera in a good spot to see the current player
+    const offset = new THREE.Vector3(5, 15, 15);
+    camera.position.set(
+      character.group.position.x + offset.x,
+      character.group.position.y + offset.y,
+      character.group.position.z + offset.z
+    );
   }
 }
 

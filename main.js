@@ -1,14 +1,11 @@
 import { setupScene } from './scene.js';
 import { createCharacter, updateCharacters, animateCharacterUp } from './character.js';
 import { createStaircase, updateStaircase } from './staircase.js';
-import { initializeDatabase, handleSpacePress, updateLeaderboard } from './database.js';
+import { initializeRealtime, handleSpacePress, updateLeaderboard } from './database.js';
 
 // Global maps to track entities
 export const staircases = new Map();
 export const characters = new Map();
-
-// Global constants
-export const CLIMBER_TYPE = 'stair_climber_v1';
 
 // Setup scene, camera, renderer and controls
 const { scene, camera, renderer, controls, animate } = setupScene();
@@ -33,33 +30,33 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Initialize the database and subscribe to updates
-initializeDatabase(updateUI);
+// Initialize the realtime connection and subscribe to updates
+initializeRealtime(updateUI);
 
-// Update UI function for handling database updates
-function updateUI(climbers) {
-  // Create/update staircases and characters for all climbers
-  climbers.forEach(climber => {
-    if (!staircases.has(climber.id)) {
-      createStaircase(scene, climber.id, climber.username, climber.steps);
-      createCharacter(scene, climber.id, climber.username, climber.steps);
+// Update UI function for handling realtime updates
+function updateUI(presence) {
+  // Create/update staircases and characters for all users
+  Object.entries(presence).forEach(([userId, userData]) => {
+    if (!staircases.has(userId)) {
+      createStaircase(scene, userId, userData.username, userData.steps || 0);
+      createCharacter(scene, userId, userData.username, userData.steps || 0);
     } else {
-      updateStaircase(climber.id, climber.steps);
+      updateStaircase(userId, userData.steps || 0);
     }
   });
 
   // Update leaderboard
-  updateLeaderboard(climbers);
+  updateLeaderboard(presence);
 
   // Update camera to follow current user's character
-  updateCameraTarget(climbers, controls);
+  updateCameraTarget(presence, controls);
 }
 
 // Update camera to follow current user's character
-function updateCameraTarget(climbers, controls) {
-  const myClimber = climbers.find(climber => climber.isMyRecord);
-  if (myClimber && characters.has(myClimber.id)) {
-    const character = characters.get(myClimber.id);
+function updateCameraTarget(presence, controls) {
+  const room = new WebsimSocket();
+  if (characters.has(room.clientId)) {
+    const character = characters.get(room.clientId);
     controls.target.set(
       character.group.position.x,
       character.group.position.y,
@@ -70,4 +67,3 @@ function updateCameraTarget(climbers, controls) {
 
 // Start the animation loop
 animate();
-

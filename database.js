@@ -1,74 +1,66 @@
-import { CLIMBER_TYPE, characters } from './main.js';
 import { animateCharacterUp } from './character.js';
 
-// Database setup
+// Realtime setup
 const room = new WebsimSocket();
 
-// Initialize the database and set up subscriptions
-export function initializeDatabase(updateCallback) {
-  // Subscribe to climber updates
-  room.collection(CLIMBER_TYPE).subscribe(climbers => {
-    // Mark which record belongs to the current user
-    climbers.forEach(climber => {
-      if (climber.username === room.username) {
-        climber.isMyRecord = true;
-      }
-    });
-    
-    // Call the callback function with updated climbers
-    updateCallback(climbers);
+// Initialize the realtime connection and set up subscriptions
+export async function initializeRealtime(updateCallback) {
+  await room.initialize();
+
+  // Subscribe to presence updates
+  room.subscribePresence((presence) => {
+    updateCallback(presence);
   });
 
-  // Initialize the player record if it doesn't exist
+  // Initialize player's presence if it doesn't exist
   initializePlayer();
 }
 
-// Initialize player record if it doesn't exist
+// Initialize player presence
 async function initializePlayer() {
-  const climbers = room.collection(CLIMBER_TYPE).getList();
-  const myClimber = climbers.find(climber => climber.username === room.username);
-  
-  if (!myClimber) {
-    try {
-      await room.collection(CLIMBER_TYPE).create({ steps: 0 });
-    } catch (error) {
-      console.error("Error creating initial climber record:", error);
-    }
-  }
+  // Set initial presence with steps = 0
+  room.updatePresence({
+    username: room.peers[room.clientId]?.username,
+    steps: 0
+  });
 }
 
 // Handle space press to climb stairs
 export async function handleSpacePress() {
   try {
-    // Get current user's climber record
-    const climbers = room.collection(CLIMBER_TYPE).getList();
-    const myClimber = climbers.find(climber => climber.username === room.username);
+    // Get current steps from presence
+    const currentSteps = room.presence[room.clientId]?.steps || 0;
     
-    if (myClimber) {
-      // Update existing record
-      const newSteps = myClimber.steps + 1;
-      await room.collection(CLIMBER_TYPE).update(myClimber.id, { steps: newSteps });
-      
-      // Animate character
-      if (characters.has(myClimber.id)) {
-        animateCharacterUp(myClimber.id);
-      }
-    } else {
-      // Create new record
-      await room.collection(CLIMBER_TYPE).create({ steps: 1 });
-    }
+    // Increment steps by 1
+    const newSteps = currentSteps + 1;
+    
+    // Update presence with new step count
+    room.updatePresence({
+      steps: newSteps
+    });
+    
+    // Animate character
+    animateCharacterUp(room.clientId);
   } catch (error) {
-    console.error("Error updating climber record:", error);
+    console.error("Error updating presence:", error);
   }
 }
 
 // Update leaderboard UI
-export function updateLeaderboard(climbers) {
+export function updateLeaderboard(presence) {
   const leaderboardEl = document.getElementById('leaderboard-list');
   leaderboardEl.innerHTML = '';
 
+  // Convert presence object to array for sorting
+  const climbers = Object.entries(presence).map(([clientId, data]) => ({
+    id: clientId,
+    username: data.username || room.peers[clientId]?.username,
+    steps: data.steps || 0,
+    isCurrentUser: clientId === room.clientId
+  }));
+
   // Sort by steps (descending)
-  const sortedClimbers = [...climbers].sort((a, b) => b.steps - a.steps);
+  const sortedClimbers = climbers.sort((a, b) => b.steps - a.steps);
 
   sortedClimbers.forEach(climber => {
     const listItem = document.createElement('li');
@@ -84,7 +76,7 @@ export function updateLeaderboard(climbers) {
     userInfo.textContent = `${climber.username}: ${climber.steps} steps`;
     
     // Add highlight for current user
-    if (climber.username === room.username) {
+    if (climber.isCurrentUser) {
       listItem.style.backgroundColor = 'rgba(255, 215, 0, 0.3)';
       listItem.style.fontWeight = 'bold';
     }

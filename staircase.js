@@ -5,12 +5,9 @@ import { getUnlockedColorForSteps } from './database.js';
 // Create a staircase for a user
 export function createStaircase(scene, userId, username, steps = 0, stairColor) {
   if (staircases.has(userId)) {
-    console.log(`Staircase for ${username} already exists, skipping creation`);
     return; // Already exists
   }
 
-  console.log(`Creating staircase for ${username} at step ${steps} with color ${stairColor}`);
-  
   const stairsGroup = new THREE.Group();
   
   // Position the staircase with some spacing
@@ -47,8 +44,6 @@ export function updateStaircase(userId, steps) {
   if (!staircases.has(userId)) return;
 
   const staircase = staircases.get(userId);
-  console.log(`Updating staircase for ${staircase.username} to ${steps} steps`);
-  
   const stairsGroup = staircase.group;
 
   // Clear existing stairs

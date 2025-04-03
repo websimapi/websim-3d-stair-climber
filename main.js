@@ -40,7 +40,8 @@ function updateUI(presence) {
   
   // Create/update staircases and characters for all users
   Object.entries(presence).forEach(([userId, userData]) => {
-    const username = userData.username || (new WebsimSocket()).peers[userId]?.username;
+    const room = new WebsimSocket();
+    const username = userData.username || room.peers[userId]?.username;
     console.log(`Creating/updating for user ${username} (${userId}) with ${userData.steps} steps`);
     
     if (!staircases.has(userId)) {

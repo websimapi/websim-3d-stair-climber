@@ -22,6 +22,8 @@ body {
   padding: 15px;
   border-radius: 10px;
   z-index: 10;
+  max-height: 80vh;
+  overflow-y: auto;
 }
 
 #leaderboard h2 {
@@ -62,3 +64,45 @@ body {
   border-radius: 5px;
 }
 
+#color-unlocks {
+  margin-top: 15px;
+  border-top: 1px solid rgba(255, 255, 255, 0.3);
+  padding-top: 10px;
+}
+
+#color-unlocks h3 {
+  margin-top: 0;
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.unlocks-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.unlocks-list li {
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  margin-bottom: 5px;
+  border-radius: 3px;
+}
+
+.unlocks-list li.unlocked {
+  background-color: rgba(0, 255, 0, 0.1);
+}
+
+.unlocks-list li.locked {
+  opacity: 0.6;
+}
+
+.color-swatch {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  margin-right: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}

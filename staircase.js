@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { staircases, characters } from './main.js';
+import { getUnlockedColorForSteps } from './database.js';
 
 // Create a staircase for a user
-export function createStaircase(scene, userId, username, steps = 0) {
+export function createStaircase(scene, userId, username, steps = 0, stairColor) {
   if (staircases.has(userId)) {
     return; // Already exists
   }
@@ -18,7 +19,8 @@ export function createStaircase(scene, userId, username, steps = 0) {
   staircases.set(userId, {
     group: stairsGroup,
     steps: steps,
-    username: username
+    username: username,
+    color: stairColor || getUnlockedColorForSteps(steps)
   });
 
   updateStaircase(userId, steps);
@@ -40,9 +42,12 @@ export function updateStaircase(userId, steps) {
   const stairHeight = 1;
   const stairDepth = 2;
 
+  // Get the stair color based on user's progress
+  const stairColor = staircase.color || getUnlockedColorForSteps(steps);
+  
   // Create base step
   let stairGeometry = new THREE.BoxGeometry(stairWidth, stairHeight, stairDepth);
-  let stairMaterial = new THREE.MeshStandardMaterial({ color: 0xDDAA77 });
+  let stairMaterial = new THREE.MeshStandardMaterial({ color: stairColor });
 
   // Create steps
   for (let i = 0; i <= steps; i++) {
@@ -61,5 +66,5 @@ export function updateStaircase(userId, steps) {
   }
 
   staircase.steps = steps;
+  staircase.color = stairColor;
 }
-

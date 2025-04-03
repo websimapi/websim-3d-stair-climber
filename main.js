@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { setupScene } from './scene.js';
 import { createCharacter, updateCharacters, animateCharacterUp } from './character.js';
 import { createStaircase, updateStaircase } from './staircase.js';

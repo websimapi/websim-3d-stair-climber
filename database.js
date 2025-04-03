@@ -17,8 +17,12 @@ const STAIR_COLORS = [
 export async function initializeRealtime(updateCallback) {
   await room.initialize();
 
+  console.log("Initialized room, client ID:", room.clientId);
+  console.log("Current peers:", room.peers);
+
   // Subscribe to presence updates
   room.subscribePresence((presence) => {
+    console.log("Presence update:", presence);
     updateCallback(presence);
   });
 
@@ -26,17 +30,17 @@ export async function initializeRealtime(updateCallback) {
   window.addEventListener('beforeunload', saveScoreOnLeave);
 
   // Initialize player's presence if it doesn't exist
-  initializePlayer();
+  setTimeout(initializePlayer, 500);
   
   // Load all saved staircases from database for offline users
-  loadAllSavedStaircases(updateCallback);
+  setTimeout(() => loadAllSavedStaircases(updateCallback), 1000);
 }
 
 // Load all saved staircases from database
 async function loadAllSavedStaircases(updateCallback) {
   try {
     // Get all stair climber records from database
-    const allClimbers = room.collection('stair_climber').getList();
+    const allClimbers = await room.collection('stair_climber').getList();
     
     // Create a merged state that includes both online and offline users
     const mergedState = {...room.presence};
@@ -67,6 +71,13 @@ async function loadAllSavedStaircases(updateCallback) {
 
 // Initialize player presence
 async function initializePlayer() {
+  // Wait for the client username to be available
+  if (!room.peers[room.clientId]?.username) {
+    console.log("Username not available yet, retrying in 500ms...");
+    setTimeout(initializePlayer, 500);
+    return;
+  }
+  
   // Load previous score from database if exists
   await loadPreviousScore();
 }
@@ -75,7 +86,13 @@ async function initializePlayer() {
 async function loadPreviousScore() {
   try {
     const username = room.peers[room.clientId]?.username;
-    const climbers = room.collection('stair_climber').filter({ username }).getList();
+    if (!username) {
+      console.log("Username not available yet, waiting...");
+      setTimeout(loadPreviousScore, 500);
+      return;
+    }
+    
+    const climbers = await room.collection('stair_climber').filter({ username }).getList();
     
     // If we have a previous score, use it
     if (climbers.length > 0) {
@@ -118,7 +135,7 @@ async function saveScoreOnLeave() {
     
     if (currentSteps > 0) {
       // Get any existing records for this user
-      const existingRecords = room.collection('stair_climber').filter({ username }).getList();
+      const existingRecords = await room.collection('stair_climber').filter({ username }).getList();
       
       // Create a new record with the current score
       await room.collection('stair_climber').create({

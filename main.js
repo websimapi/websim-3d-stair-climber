@@ -39,8 +39,8 @@ function updateUI(presence) {
   // Create/update staircases and characters for all users
   Object.entries(presence).forEach(([userId, userData]) => {
     if (!staircases.has(userId)) {
-      createStaircase(scene, userId, userData.username, userData.steps || 0, userData.stairColor);
-      createCharacter(scene, userId, userData.username, userData.steps || 0);
+      createStaircase(scene, userId, userData.username || room.peers[userId]?.username, userData.steps || 0, userData.stairColor);
+      createCharacter(scene, userId, userData.username || room.peers[userId]?.username, userData.steps || 0);
     } else {
       updateStaircase(userId, userData.steps || 0);
     }
@@ -50,11 +50,11 @@ function updateUI(presence) {
   updateLeaderboard(presence);
 
   // Update camera to follow current user's character
-  updateCameraTarget(presence, controls);
+  updateCameraTarget();
 }
 
 // Update camera to follow current user's character
-function updateCameraTarget(presence, controls) {
+function updateCameraTarget() {
   const room = new WebsimSocket();
   if (characters.has(room.clientId)) {
     const character = characters.get(room.clientId);

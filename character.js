@@ -6,6 +6,11 @@ export function createCharacter(scene, userId, username, steps = 0) {
   if (characters.has(userId)) {
     return; // Already exists
   }
+  
+  if (!username) {
+    console.warn("Missing username for", userId);
+    return; // Skip if username is missing
+  }
 
   // Create character
   const characterGroup = new THREE.Group();

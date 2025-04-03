@@ -28,7 +28,8 @@ export async function initializeRealtime(updateCallback) {
     const mergedPresence = {...presence};
     
     // Add offline users from our loaded database records
-    room.collection('stair_climber').getList().then(allClimbers => {
+    const offlineUsersPromise = async () => {
+      const allClimbers = await room.collection('stair_climber').getList();
       for (const climber of allClimbers) {
         // Skip if user is already online (their data is already in presence)
         if (Object.values(presence).some(p => p.username === climber.username)) {
@@ -47,7 +48,10 @@ export async function initializeRealtime(updateCallback) {
       
       // Update UI with combined online and offline users
       updateCallback(mergedPresence);
-    });
+    };
+    
+    // Execute the async function
+    offlineUsersPromise().catch(err => console.error("Error loading offline users:", err));
   });
 
   // Save scores when disconnecting

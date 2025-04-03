@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { animateCharacterUp } from './character.js';
 
 // Realtime setup

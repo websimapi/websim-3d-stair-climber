@@ -36,11 +36,12 @@ initializeRealtime(updateUI);
 
 // Update UI function for handling realtime updates
 function updateUI(presence) {
+  const room = new WebsimSocket();
   // Create/update staircases and characters for all users
   Object.entries(presence).forEach(([userId, userData]) => {
     if (!staircases.has(userId)) {
-      createStaircase(scene, userId, userData.username || new WebsimSocket().peers[userId]?.username, userData.steps || 0, userData.stairColor);
-      createCharacter(scene, userId, userData.username || new WebsimSocket().peers[userId]?.username, userData.steps || 0);
+      createStaircase(scene, userId, userData.username || room.peers[userId]?.username, userData.steps || 0, userData.stairColor);
+      createCharacter(scene, userId, userData.username || room.peers[userId]?.username, userData.steps || 0);
     } else {
       updateStaircase(userId, userData.steps || 0);
     }

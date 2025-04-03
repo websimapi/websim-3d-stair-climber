@@ -23,7 +23,31 @@ export async function initializeRealtime(updateCallback) {
   // Subscribe to presence updates
   room.subscribePresence((presence) => {
     console.log("Presence update:", presence);
-    updateCallback(presence);
+    
+    // Create a merged state that includes both online and offline users
+    const mergedPresence = {...presence};
+    
+    // Add offline users from our loaded database records
+    room.collection('stair_climber').getList().then(allClimbers => {
+      for (const climber of allClimbers) {
+        // Skip if user is already online (their data is already in presence)
+        if (Object.values(presence).some(p => p.username === climber.username)) {
+          continue;
+        }
+        
+        // Create a virtual presence entry for this offline user
+        const virtualClientId = 'offline-' + climber.id;
+        mergedPresence[virtualClientId] = {
+          username: climber.username,
+          steps: climber.steps,
+          stairColor: getUnlockedColorForSteps(climber.steps),
+          isOffline: true
+        };
+      }
+      
+      // Update UI with combined online and offline users
+      updateCallback(mergedPresence);
+    });
   });
 
   // Save scores when disconnecting
@@ -31,42 +55,6 @@ export async function initializeRealtime(updateCallback) {
 
   // Initialize player's presence if it doesn't exist
   setTimeout(initializePlayer, 500);
-  
-  // Load all saved staircases from database for offline users
-  setTimeout(() => loadAllSavedStaircases(updateCallback), 1000);
-}
-
-// Load all saved staircases from database
-async function loadAllSavedStaircases(updateCallback) {
-  try {
-    // Get all stair climber records from database
-    const allClimbers = await room.collection('stair_climber').getList();
-    
-    // Create a merged state that includes both online and offline users
-    const mergedState = {...room.presence};
-    
-    // Add offline users from database
-    for (const climber of allClimbers) {
-      // Skip if user is already online (their data is in presence)
-      if (Object.values(room.presence).some(p => p.username === climber.username)) {
-        continue;
-      }
-      
-      // Create a virtual presence entry for this offline user
-      const virtualClientId = 'offline-' + climber.id;
-      mergedState[virtualClientId] = {
-        username: climber.username,
-        steps: climber.steps,
-        stairColor: getUnlockedColorForSteps(climber.steps),
-        isOffline: true
-      };
-    }
-    
-    // Update UI with combined online and saved offline users
-    updateCallback(mergedState);
-  } catch (error) {
-    console.error("Error loading saved staircases:", error);
-  }
 }
 
 // Initialize player presence
@@ -97,7 +85,6 @@ async function loadPreviousScore() {
     // If we have a previous score, use it
     if (climbers.length > 0) {
       const previousScore = Math.max(...climbers.map(c => c.steps || 0));
-      console.log(`Found previous score for ${username}: ${previousScore} steps`);
       
       // Update presence with the previous score
       room.updatePresence({
@@ -110,7 +97,6 @@ async function loadPreviousScore() {
       setTimeout(() => animateCharacterUp(room.clientId), 500);
     } else {
       // No previous score, start fresh
-      console.log(`No previous score found for ${username}, starting fresh`);
       room.updatePresence({
         username,
         steps: 0,

@@ -42,13 +42,16 @@ async function loadPreviousScore() {
     // If we have a previous score, use it
     if (climbers.length > 0) {
       const previousScore = Math.max(...climbers.map(c => c.steps || 0));
+      const stairColor = getUnlockedColorForSteps(previousScore);
       
-      // Update presence with the previous score
+      // Update presence with the previous score and color
       room.updatePresence({
         username: room.peers[room.clientId]?.username,
         steps: previousScore,
-        stairColor: getUnlockedColorForSteps(previousScore)
+        stairColor: stairColor
       });
+      
+      console.log(`Loaded previous score: ${previousScore} steps with color: ${stairColor}`);
     } else {
       // No previous score, start fresh
       room.updatePresence({

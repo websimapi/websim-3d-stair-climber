@@ -94,4 +94,3 @@ export function updateLeaderboard(climbers) {
     leaderboardEl.appendChild(listItem);
   });
 }
-

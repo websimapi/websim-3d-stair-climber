@@ -36,18 +36,20 @@ initializeRealtime(updateUI);
 
 // Update UI function for handling realtime updates
 function updateUI(presence) {
-  console.log("Updating UI with presence data:", presence);
+  const room = new WebsimSocket();
   // Create/update staircases and characters for all users
   Object.entries(presence).forEach(([userId, userData]) => {
-    const username = userData.username || (new WebsimSocket()).peers[userId]?.username;
-    console.log(`Processing user: ${username} (ID: ${userId}) with ${userData.steps || 0} steps`);
+    const username = userData.username || (room && room.peers && room.peers[userId]?.username);
+    
+    if (!username) {
+      console.warn("Missing username for", userId);
+      return; // Skip if username is missing
+    }
     
     if (!staircases.has(userId)) {
-      console.log(`Creating new staircase for ${username}`);
       createStaircase(scene, userId, username, userData.steps || 0, userData.stairColor);
       createCharacter(scene, userId, username, userData.steps || 0);
     } else {
-      console.log(`Updating existing staircase for ${username}`);
       updateStaircase(userId, userData.steps || 0);
     }
   });
@@ -62,21 +64,23 @@ function updateUI(presence) {
 // Update camera to follow current user's character
 function updateCameraTarget() {
   const room = new WebsimSocket();
-  if (characters.has(room.clientId)) {
+  if (room && room.clientId && characters.has(room.clientId)) {
     const character = characters.get(room.clientId);
-    controls.target.set(
-      character.group.position.x,
-      character.group.position.y,
-      character.group.position.z
-    );
-    
-    // Also position the camera in a good spot to see the current player
-    const offset = new THREE.Vector3(5, 15, 15);
-    camera.position.set(
-      character.group.position.x + offset.x,
-      character.group.position.y + offset.y,
-      character.group.position.z + offset.z
-    );
+    if (character && character.group) {
+      controls.target.set(
+        character.group.position.x,
+        character.group.position.y,
+        character.group.position.z
+      );
+      
+      // Also position the camera in a good spot to see the current player
+      const offset = new THREE.Vector3(5, 15, 15);
+      camera.position.set(
+        character.group.position.x + offset.x,
+        character.group.position.y + offset.y,
+        character.group.position.z + offset.z
+      );
+    }
   }
 }
 

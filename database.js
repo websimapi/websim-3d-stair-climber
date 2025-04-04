@@ -20,7 +20,10 @@ export async function initializeRealtime(updateCallback) {
   console.log("Initialized room, client ID:", room.clientId);
   console.log("Current peers:", room.peers);
 
-  // Subscribe to presence updates
+  // First load all saved staircases from database
+  await loadAllSavedStaircases(updateCallback);
+
+  // Then subscribe to presence updates
   room.subscribePresence((presence) => {
     console.log("Presence update:", presence);
     updateCallback(presence);
@@ -31,12 +34,6 @@ export async function initializeRealtime(updateCallback) {
 
   // Initialize player's presence if it doesn't exist
   setTimeout(initializePlayer, 500);
-  
-  // Load all saved staircases from database for offline users
-  setTimeout(() => {
-    console.log("Loading all saved staircases...");
-    loadAllSavedStaircases(updateCallback);
-  }, 1000);
 }
 
 // Load all saved staircases from database
@@ -44,7 +41,6 @@ async function loadAllSavedStaircases(updateCallback) {
   try {
     // Get all stair climber records from database
     const allClimbers = await room.collection('stair_climber').getList();
-    console.log("All database records:", allClimbers);
     
     // Create a merged state that includes both online and offline users
     const mergedState = {...room.presence};
@@ -53,11 +49,8 @@ async function loadAllSavedStaircases(updateCallback) {
     for (const climber of allClimbers) {
       // Skip if user is already online (their data is in presence)
       if (Object.values(room.presence).some(p => p.username === climber.username)) {
-        console.log(`Skipping ${climber.username} as they are already online`);
         continue;
       }
-      
-      console.log(`Adding offline user ${climber.username} with ${climber.steps} steps`);
       
       // Create a virtual presence entry for this offline user
       const virtualClientId = 'offline-' + climber.id;
@@ -69,12 +62,14 @@ async function loadAllSavedStaircases(updateCallback) {
       };
     }
     
-    console.log("Merged state with offline users:", mergedState);
-    
     // Update UI with combined online and saved offline users
     updateCallback(mergedState);
+    
+    // Return the merged state for further processing
+    return mergedState;
   } catch (error) {
     console.error("Error loading saved staircases:", error);
+    return room.presence; // Return just the online presence on error
   }
 }
 
@@ -102,12 +97,13 @@ async function loadPreviousScore() {
     }
     
     const climbers = await room.collection('stair_climber').filter({ username }).getList();
-    console.log(`Found ${climbers.length} records for user ${username}:`, climbers);
     
     // If we have a previous score, use it
     if (climbers.length > 0) {
-      const previousScore = Math.max(...climbers.map(c => c.steps || 0));
-      console.log(`Using previous score: ${previousScore} steps for ${username}`);
+      const previousRecord = climbers.reduce((highest, current) => 
+        (current.steps > highest.steps) ? current : highest, climbers[0]);
+        
+      const previousScore = previousRecord.steps || 0;
       
       // Update presence with the previous score
       room.updatePresence({
@@ -118,9 +114,15 @@ async function loadPreviousScore() {
       
       // Animated character up to show continuity
       setTimeout(() => animateCharacterUp(room.clientId), 500);
+      
+      // Delete any old records except the highest one
+      for (const record of climbers) {
+        if (record.id !== previousRecord.id) {
+          await room.collection('stair_climber').delete(record.id);
+        }
+      }
     } else {
       // No previous score, start fresh
-      console.log(`No previous score found for ${username}, starting fresh`);
       room.updatePresence({
         username,
         steps: 0,
@@ -145,24 +147,19 @@ async function saveScoreOnLeave() {
     const currentSteps = room.presence[room.clientId]?.steps || 0;
     const username = room.peers[room.clientId]?.username;
     
-    console.log(`Saving score for ${username}: ${currentSteps} steps`);
-    
     if (currentSteps > 0) {
       // Get any existing records for this user
       const existingRecords = await room.collection('stair_climber').filter({ username }).getList();
-      console.log(`Found ${existingRecords.length} existing records for ${username}:`, existingRecords);
       
       // Create a new record with the current score
-      const newRecord = await room.collection('stair_climber').create({
+      await room.collection('stair_climber').create({
         username,
         steps: currentSteps,
         timestamp: new Date().toISOString()
       });
-      console.log(`Created new record:`, newRecord);
       
       // Delete old records for this user
       for (const record of existingRecords) {
-        console.log(`Deleting old record ID: ${record.id}`);
         await room.collection('stair_climber').delete(record.id);
       }
     }

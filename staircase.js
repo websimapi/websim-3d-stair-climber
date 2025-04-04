@@ -7,6 +7,11 @@ export function createStaircase(scene, userId, username, steps = 0, stairColor) 
   if (staircases.has(userId)) {
     return; // Already exists
   }
+  
+  if (!username) {
+    console.warn("Missing username for", userId);
+    return; // Skip if username is missing
+  }
 
   const stairsGroup = new THREE.Group();
   
